@@ -535,7 +535,12 @@ $("#tray").addEventListener("click",e=>{const b=e.target.closest("button");if(!b
 /* ---- opening: light the Lohri ---- */
 const intro=$("#intro"),vL=$("#vLight"),vD=$("#vDance"),snd=$("#snd");
 const letters=$$("#names .l"),inner=$$("#names .li"),seeds=letters.map(()=>({dx:rnd(-1,1),r:rnd(-1,1),dy:rnd(.6,1.4)}));
-let opened=false,ending=false,introDone=false,lenis=null;html.classList.add("locked");
+let opened=false,ending=false,introDone=false,lenis=null;
+/* song: "Jado eh aundi ee Lohri" vocal starts at LINE s in audio/lohri.mp3; lands on the fire burst at FIRE s of light.mp4 */
+const song=new Audio("audio/lohri.mp3"),LINE=2.6,FIRE=2.5;song.preload="auto";song.loop=true;song.volume=.9;
+const songSync=()=>{if(!opened||song.paused||vL.paused||vL.currentTime>FIRE)return;const want=vL.currentTime+LINE-FIRE;if(Math.abs(song.currentTime-want)>.2)song.currentTime=want};
+vL.addEventListener("playing",songSync);vL.addEventListener("timeupdate",songSync);
+document.addEventListener("visibilitychange",()=>{if(!opened)return;document.hidden?song.pause():sound&&song.play().catch(()=>{})});html.classList.add("locked");
 const cover=()=>{const w=Math.min(innerWidth,480),h=w*16/9;intro.style.setProperty("--s",Math.max(1,innerHeight/h).toFixed(4))};cover();addEventListener("resize",cover);
 function unlock(){html.classList.remove("locked");if(lenis)lenis.start()}
 const heroIntro=()=>{snd.classList.add("on");
@@ -553,13 +558,14 @@ const endFilm=()=>{if(ending)return;ending=true;try{vD.currentTime=0;vD.muted=tr
 const openIt=e=>{if(opened)return;opened=true;scrollTo(0,0);
   try{AC=AC||new (window.AudioContext||window.webkitAudioContext)()}catch(_){}
   const p0=vD.play();if(p0&&p0.then)p0.then(()=>{vD.pause();vD.currentTime=0}).catch(()=>{});
+  song.muted=!sound;try{song.currentTime=reduce?LINE-.3:Math.max(0,LINE-FIRE)}catch(_){}const ps=song.play();if(ps&&ps.catch)ps.catch(()=>{});
   if(e&&e.clientX!=null)sparks(40,e.clientX,e.clientY,.9);
   if(reduce){intro.remove();endFilm();return}
   const p=vL.play();intro.classList.add("playing");if(p&&p.catch)p.catch(()=>{vL.muted=true;vL.play().catch(endFilm)});
   setTimeout(endFilm,(vL.duration||7.9)*1000+900)};
 vL.addEventListener("timeupdate",()=>{if(vL.duration&&vL.currentTime>=vL.duration-.7)endFilm()});vL.addEventListener("ended",endFilm);vL.addEventListener("error",()=>{if(opened)endFilm()});
 intro.addEventListener("click",openIt);intro.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openIt()}});
-snd.addEventListener("click",()=>{sound=!sound;snd.setAttribute("aria-pressed",sound);vD.muted=!sound;if(sound&&vD.paused)vD.play().catch(()=>{})});
+snd.addEventListener("click",()=>{sound=!sound;snd.setAttribute("aria-pressed",sound);vD.muted=!sound;song.muted=!sound;if(sound&&opened&&song.paused)song.play().catch(()=>{});if(sound&&vD.paused)vD.play().catch(()=>{})});
 const ready=[new Promise(r=>{vL.readyState>=3?r():vL.addEventListener("canplay",r,{once:true});setTimeout(r,6000)}),...["img/dark.jpg","img/spread.webp","img/kite.webp"].map(s=>{const i=new Image();i.src=s;return i.decode().catch(()=>{})})];
 Promise.race([Promise.all(ready),new Promise(r=>setTimeout(r,7000))]).then(()=>$("#load").classList.add("off"));
 if(window.Lenis&&!reduce){lenis=new Lenis({lerp:.085,smoothWheel:true,syncTouch:false});lenis.stop();const lr=t=>{lenis.raf(t);requestAnimationFrame(lr)};requestAnimationFrame(lr)}
